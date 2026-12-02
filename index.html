@@ -1,0 +1,506 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Командалық жол сабағы</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: page chrome (header, 16:9 player, controls, script list). The stage is a fixed 1920x1080 canvas scaled to fit the player; every animation is driven by one clock so the video can be scrubbed. */
+:root{
+  --bg:#080F1A; --ink:#0D1829; --panel:#112038; --line:#26405F;
+  --paper:#E9EEF4; --mute:#8FA3BC; --amber:#F2B544; --teal:#43C6B0; --steel:#5B8DEF;
+  --sans:"Noto Sans",system-ui,"Segoe UI",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,"Courier New",monospace;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--paper);font-family:var(--sans);font-size:16px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 56px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+header h1{font:800 clamp(24px,4vw,36px)/1.15 var(--sans);margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:70ch}
+.player{position:relative;width:100%;aspect-ratio:16/9;background:var(--ink);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;font-family:var(--sans);color:var(--paper);
+  background-color:var(--ink);
+  background-image:linear-gradient(rgba(91,141,239,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(91,141,239,.07) 1px,transparent 1px);background-size:60px 60px}
+.hud{position:absolute;left:80px;right:80px;top:34px;display:flex;justify-content:space-between;font:600 22px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);z-index:5}
+.scene{position:absolute;inset:0;opacity:0;transition:opacity .7s ease-in-out}
+.scene.live{opacity:1}
+.cam{position:absolute;inset:0;transform-origin:0 0;transition:transform 1.5s cubic-bezier(.45,0,.2,1)}
+.cam>*{position:absolute}
+
+/* entrance effects: soft ease in/out, parts "assemble" from different sides */
+.fx{opacity:0;transition:opacity .9s ease-in-out,transform 1s cubic-bezier(.45,0,.2,1),border-color .5s ease-in-out,background-color .6s ease-in-out,color .5s ease-in-out}
+.fx.from-l{transform:translateX(-140px)}
+.fx.from-r{transform:translateX(140px)}
+.fx.from-b{transform:translateY(90px)}
+.fx.from-t{transform:translateY(-90px)}
+.fx.pop{transform:scale(.9)}
+.fx.on{opacity:1;transform:none}
+
+.tag{font:600 26px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
+.big{font:800 88px/1.08 var(--sans);margin:0;color:#fff}
+.h2{font:700 60px/1.1 var(--sans);margin:0;color:#fff}
+.sub2{font:500 32px var(--sans);color:var(--mute)}
+
+.chips{display:flex;gap:28px}
+.chip{display:flex;align-items:center;gap:16px;padding:18px 26px;border:2px solid var(--line);background:var(--panel);border-radius:10px;font:700 30px var(--sans)}
+.chip code,.legend code{font:600 28px var(--mono);color:var(--amber);background:#09121F;padding:6px 14px;border-radius:6px}
+.chip.hot{border-color:var(--amber)}
+
+.win{border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#09121F;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.bar{height:54px;display:flex;align-items:center;gap:8px;padding:0 22px;font:600 22px var(--sans);color:#C9D6E6;background:#1B3A6B}
+.l .bar{background:#14403F}
+.dots{display:flex;gap:8px;margin-right:10px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#51647F;display:block}
+.body{padding:20px 28px;font:500 26px/46px var(--mono);color:#D5E1F0;white-space:pre}
+.piece-bar{height:54px;display:flex;align-items:center;gap:8px;padding:0 22px;font:600 22px var(--sans);color:#C9D6E6;border:2px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:#1B3A6B}
+.piece-bar.l{background:#14403F}
+.piece-body{padding:20px 28px;font:500 26px/46px var(--mono);color:#D5E1F0;white-space:pre;border:2px solid var(--line);border-radius:0 0 12px 12px;background:#09121F}
+.pr{color:var(--teal)}
+.ln{display:flex;align-items:center;gap:28px;height:46px;border-radius:4px;padding:0 8px;margin:0 -8px;white-space:pre}
+.ln.hot{background:rgba(242,181,68,.16)}
+.note{font:600 24px var(--sans);color:var(--amber);white-space:nowrap}
+.hl{border-radius:4px;transition:background-color .6s ease-in-out,color .5s ease-in-out}
+.hl.hot{background:rgba(242,181,68,.28);color:#FFD98A}
+.typ.cur::after,.caret::after{content:"\258C";color:var(--amber)}
+.caret::after{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+.card{display:flex;align-items:center;gap:30px;padding:0 36px;height:150px;border:2px solid var(--line);background:var(--panel);border-radius:12px}
+.card.hot{border-color:var(--amber);background:#172B49}
+.num{flex:none;width:84px;height:84px;border-radius:50%;border:3px solid var(--amber);display:grid;place-items:center;font:700 44px var(--mono);color:var(--amber)}
+.card h3{font:700 40px var(--mono);color:#fff;margin:0}
+.card p{margin:4px 0 0;font:500 30px var(--sans);color:var(--mute)}
+.panel{border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:34px 36px}
+.panel h4{font:700 34px var(--mono);color:var(--amber);margin:0 0 14px}
+.panel p{font:500 30px/1.4 var(--sans);margin:0;color:var(--paper)}
+.panel p+p{margin-top:14px;color:var(--mute)}
+
+.node{border:2px solid var(--line);background:var(--panel);border-radius:12px;text-align:center;padding:34px 10px}
+.node b{display:block;font:700 30px var(--sans);margin-bottom:6px}
+.node span{font:500 26px var(--mono);color:var(--teal)}
+.draw{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.4s ease-in-out}
+.on .draw{stroke-dashoffset:0}
+.lbl{font:600 24px var(--sans)}
+.pk{width:26px;height:26px;border-radius:50%;opacity:0}
+.pk.req{top:187px;background:var(--amber)}
+.pk.rep{top:237px;background:var(--teal)}
+.pk.req.on{animation:req 3.6s ease-in-out infinite}
+.pk.rep.on{animation:rep 3.6s ease-in-out 1.8s infinite}
+@keyframes req{0%{left:410px;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:1484px;opacity:0}}
+@keyframes rep{0%{left:1484px;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:410px;opacity:0}}
+.paused .pk{animation-play-state:paused!important}
+
+.folder{border:2px solid var(--line);border-radius:12px;background:#0F1D33}
+.fname{font:700 34px var(--mono);color:#fff}
+.file{width:320px;height:70px;display:flex;align-items:center;padding:0 22px;border:2px solid #3A6AA8;background:#173055;border-radius:8px;font:600 28px var(--mono);color:#fff}
+.file.hot{border-color:var(--amber);background:#3A3015}
+.ghost{width:320px;height:70px;border:2px dashed #3A5478;border-radius:8px}
+.fly{opacity:0;transform:translateX(-440px);transition:opacity .6s ease-in-out,transform 1.5s cubic-bezier(.45,0,.2,1),border-color .5s,background-color .6s}
+.fly.on{opacity:1;transform:none}
+.fx.mvc{transition:opacity .9s ease-in-out,transform 1.5s cubic-bezier(.45,0,.2,1),border-color .5s,background-color .6s}
+.fx.mvc.mv{transform:translateX(440px)}
+.legend{display:flex;align-items:center;gap:20px;padding:0 30px;height:100px;border:2px solid var(--line);background:var(--panel);border-radius:12px;font:600 32px var(--sans)}
+
+.tbl{display:grid;gap:12px}
+.trow{display:grid;grid-template-columns:260px 300px 1fr;align-items:center;gap:24px;height:88px;padding:0 32px;border:2px solid var(--line);background:var(--panel);border-radius:10px;font:500 32px var(--sans)}
+.trow code{font:700 38px var(--mono);color:var(--amber)}
+.os{justify-self:start;font:600 26px var(--sans);color:var(--teal);border:2px solid #2A6F68;border-radius:999px;padding:4px 18px}
+
+.subs{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);max-width:1560px;width:max-content;text-align:center;font:600 40px/1.35 var(--sans);color:#fff;background:rgba(6,11,20,.86);padding:14px 30px;border-radius:8px;opacity:0;transition:opacity .4s ease-in-out;z-index:6}
+.subs.show{opacity:1}
+.hide-cc .subs{display:none}
+
+.bigplay{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;border:2px solid var(--amber);background:rgba(8,15,26,.78);color:var(--amber);font-size:34px;cursor:pointer;z-index:9;display:grid;place-items:center;padding-left:6px}
+.playing .bigplay{display:none}
+
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px}
+.ctrl button.pp{width:46px;height:46px;border-radius:50%;border:2px solid var(--amber);background:transparent;color:var(--amber);font-size:18px;cursor:pointer}
+.ctrl input[type=range]{flex:1 1 260px;min-width:0;accent-color:var(--amber)}
+.ctrl button.snd{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px;border-radius:999px;border:2px solid var(--teal);background:transparent;color:var(--teal);font:600 14px var(--sans);cursor:pointer}
+.ctrl button.snd[aria-pressed="false"]{border-color:var(--line);color:var(--mute)}
+.ctrl button.snd[aria-pressed="false"] .w{display:none}
+.ctrl .tc{font:600 15px var(--mono);color:var(--paper);min-width:92px}
+.ctrl label{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:14px}
+.spec{font:500 13px var(--mono);color:var(--mute)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.chap{display:flex;flex-wrap:wrap;gap:8px}
+.chap button{font:600 14px var(--sans);color:var(--paper);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+.chap button.cur{border-color:var(--amber);color:var(--amber)}
+.subline{display:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;font-weight:600;min-height:3.4em}
+
+.script h2{font:700 24px var(--sans);margin:12px 0 4px}
+.script>p{color:var(--mute);margin:0 0 16px;max-width:75ch}
+.sc{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:8px 28px}
+.sc h3{margin:0;font:700 18px var(--sans)}
+.sc h3 small{display:block;font:500 13px var(--mono);color:var(--amber);margin-bottom:4px}
+.sc .vis{font-size:13.5px;color:var(--mute);margin:6px 0 0;font-weight:400}
+.cuerow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;width:100%;text-align:left;background:none;border:0;border-radius:6px;color:var(--paper);font:400 16px/1.5 var(--sans);padding:6px 8px;cursor:pointer}
+.cuerow span{font:500 14px var(--mono);color:var(--mute);padding-top:2px}
+.cuerow:hover{background:var(--panel)}
+.cuerow.cur{background:var(--panel);box-shadow:inset 0 0 0 1px var(--amber)}
+@media (max-width:760px){
+  .sc{grid-template-columns:minmax(0,1fr)}
+  .subline{display:block}
+  .hide-cc .subline{display:none}
+  .cuerow{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .fx,.cam,.fly{transition-duration:.01s}
+  .pk.on{animation:none;opacity:1}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Негізгі командаларды қолдану: видеосабақ үлгісі</h1>
+    <p>Windows (ipconfig, ping) және Linux (ls, cp, mv) тақырыбындағы видеосабақ, ұзақтығы 1:52. Дикторлық озвучка, анимация және қазақша субтитр бір сағатпен жүреді, сондықтан жүгіртпені кез келген уақытқа жылжытуға болады. Дыбыс шықпаса, ойнатқыштың астындағы "Озвучка" батырмасын тексеріңіз.</p>
+  </header>
+
+  <div id="root">
+    <div class="player" id="player">
+      <div class="stage" id="stage">
+        <div class="hud"><span>Информатика · Командалық жол</span><span id="chap"></span></div>
+
+        <!-- 1. Кіріспе 0:00-0:14 -->
+        <section class="scene" data-s="0" data-e="16.48"><div class="cam">
+          <div class="tag fx from-l" data-at="0.31" style="left:120px;top:200px">Практикалық сабақ</div>
+          <h1 class="big fx from-l" data-at="0.82" style="left:120px;top:262px;width:900px">Негізгі командаларды қолдану</h1>
+          <div class="chips" style="left:120px;top:640px">
+            <div class="chip fx from-b" data-at="2.27" data-hot="7.21:12.51"><b>Windows</b><code>ipconfig</code><code>ping</code></div>
+            <div class="chip fx from-b" data-at="2.88" data-hot="10.52:16.48"><b>Linux</b><code>ls</code><code>cp</code><code>mv</code></div>
+          </div>
+          <div class="win fx from-r" data-at="1.24" style="left:1080px;top:230px;width:700px;height:270px">
+            <div class="bar"><div class="dots"><i></i><i></i><i></i></div>Command Prompt</div>
+            <div class="body"><span class="pr">C:\&gt;</span> ipconfig<span class="caret"></span></div>
+          </div>
+          <div class="win l fx from-r" data-at="1.85" style="left:1160px;top:480px;width:700px;height:270px">
+            <div class="bar"><div class="dots"><i></i><i></i><i></i></div>Terminal</div>
+            <div class="body"><span class="pr">student@pc:~$</span> ls -l<span class="caret"></span></div>
+          </div>
+        </div></section>
+
+        <!-- 2. Мақсат 0:14-0:28 -->
+        <section class="scene" data-s="16.48" data-e="30.32"><div class="cam">
+          <div class="tag fx from-l" data-at="16.64" style="left:120px;top:140px">Сабақтың мақсаты</div>
+          <h2 class="h2 fx from-l" data-at="16.85" style="left:120px;top:190px">Үш қадам, үш дағды</h2>
+          <div class="card fx from-l" data-at="19.13" data-hot="19.13:23.58" style="left:120px;top:330px;width:1250px"><div class="num">1</div><div><h3>ipconfig</h3><p>Компьютердің желі параметрлерін көру</p></div></div>
+          <div class="card fx from-l" data-at="23.58" data-hot="23.58:26.95" style="left:120px;top:510px;width:1250px"><div class="num">2</div><div><h3>ping</h3><p>Желідегі байланысты тексеру</p></div></div>
+          <div class="card fx from-l" data-at="26.95" data-hot="26.95:30.32" style="left:120px;top:690px;width:1250px"><div class="num">3</div><div><h3>ls · cp · mv</h3><p>Linux жүйесінде файлдармен жұмыс</p></div></div>
+          <div class="panel fx from-r" data-at="27.89" style="left:1430px;top:330px;width:390px;height:510px;box-sizing:border-box">
+            <h4>Нәтиже</h4><p>Студент командаларды өз бетінше орындап, нәтижесін түсіндіре алады.</p>
+          </div>
+        </div></section>
+
+        <!-- 3. Командалық жол 0:28-0:40 -->
+        <section class="scene" data-s="30.32" data-e="40.46"><div class="cam">
+          <h2 class="h2 fx from-l" data-at="30.65" style="left:120px;top:104px;font-size:52px">Командалық жол (CLI)</h2>
+          <div class="piece-bar fx from-t" data-at="31.96" style="left:120px;top:200px;width:780px;box-sizing:border-box"><div class="dots"><i></i><i></i><i></i></div>Windows · Command Prompt</div>
+          <div class="piece-body fx from-b" data-at="32.45" style="left:120px;top:254px;width:780px;height:400px;box-sizing:border-box">Microsoft Windows [Version 10.0.19045]
+(c) Microsoft Corporation.
+
+<span class="pr">C:\Users\student&gt;</span><span class="caret"></span></div>
+          <div class="piece-bar l fx from-t" data-at="32.94" style="left:1020px;top:200px;width:780px;box-sizing:border-box"><div class="dots"><i></i><i></i><i></i></div>Linux · Terminal</div>
+          <div class="piece-body fx from-b" data-at="33.43" style="left:1020px;top:254px;width:780px;height:400px;box-sizing:border-box">Ubuntu 22.04 LTS
+
+<span class="pr">student@pc:~$</span><span class="caret"></span></div>
+          <div class="chip fx from-b" data-at="36.97" style="left:120px;top:700px"><b>Win + R</b><code>cmd</code><b>Enter</b></div>
+          <div class="chip fx from-b" data-at="37.5" style="left:1020px;top:700px"><b>Ctrl + Alt + T</b></div>
+        </div></section>
+
+        <!-- 4. ipconfig 0:40-1:04 -->
+        <section class="scene" data-s="40.46" data-e="59.23"><div class="cam" data-cam="46.55,1.5,660,470;55.11,1,960,540">
+          <div class="tag fx from-l" data-at="40.72" style="left:100px;top:110px">Windows · ipconfig</div>
+          <div class="win w fx from-b" data-at="41.14" style="left:100px;top:190px;width:1120px;height:480px;box-sizing:border-box">
+            <div class="bar"><div class="dots"><i></i><i></i><i></i></div>Command Prompt</div>
+            <div class="body">
+<div class="ln"><span class="pr">C:\Users\student&gt;</span><span class="typ" data-at="41.65" data-dur="1.7" data-text="ipconfig"></span></div>
+<div class="ln"></div>
+<div class="ln fx" data-at="44.04"><span>Windows IP Configuration</span></div>
+<div class="ln"></div>
+<div class="ln fx" data-at="44.55"><span>Ethernet adapter Ethernet:</span></div>
+<div class="ln fx" data-at="45.06" data-hot="46.8:49.67"><span>IPv4 Address. . . . : 192.168.1.25</span><span class="note fx from-r" data-at="47.05">◄ компьютердің мекенжайы</span></div>
+<div class="ln fx" data-at="45.48" data-hot="49.67:52.48"><span>Subnet Mask . . . . : 255.255.255.0</span><span class="note fx from-r" data-at="49.83">◄ желі маскасы</span></div>
+<div class="ln fx" data-at="45.9" data-hot="52.48:54.97"><span>Default Gateway . . : 192.168.1.1</span><span class="note fx from-r" data-at="52.63">◄ маршрутизатор (шлюз)</span></div>
+            </div>
+          </div>
+          <div class="panel fx from-r" data-at="55.96" style="left:1280px;top:190px;width:540px;box-sizing:border-box">
+            <h4>ipconfig /all</h4>
+            <p>Толық мәлімет: MAC мекенжайы, DNS және DHCP серверлері.</p>
+            <p>Желі қосылмаса, алдымен осы команданы тексереміз.</p>
+          </div>
+        </div></section>
+
+        <!-- 5. ping 1:04-1:28 -->
+        <section class="scene" data-s="59.23" data-e="82.08"><div class="cam" data-cam="72.61,1.35,900,740;81.28,1,960,540">
+          <div class="tag fx from-l" data-at="59.52" style="left:100px;top:96px">ping · байланысты тексеру</div>
+          <div class="node fx from-l" data-at="60.01" style="left:100px;top:140px;width:300px;height:170px;box-sizing:border-box"><b>Компьютер</b><span>192.168.1.25</span></div>
+          <div class="node fx pop" data-at="60.6" style="left:810px;top:140px;width:300px;height:170px;box-sizing:border-box"><b>Маршрутизатор</b><span>192.168.1.1</span></div>
+          <div class="node fx from-r" data-at="61.18" style="left:1520px;top:140px;width:300px;height:170px;box-sizing:border-box"><b>Сервер</b><span>8.8.8.8</span></div>
+          <svg class="fx" data-at="65.27" style="left:0;top:0" width="1920" height="420" viewBox="0 0 1920 420" aria-hidden="true">
+            <defs>
+              <marker id="ma" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#F2B544"/></marker>
+              <marker id="mt" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#43C6B0"/></marker>
+            </defs>
+            <path class="draw" pathLength="1" stroke="#F2B544" marker-end="url(#ma)" d="M410 200H800"/>
+            <path class="draw" pathLength="1" stroke="#F2B544" marker-end="url(#ma)" d="M1120 200H1510"/>
+            <path class="draw" pathLength="1" stroke="#43C6B0" marker-end="url(#mt)" d="M1510 250H1120"/>
+            <path class="draw" pathLength="1" stroke="#43C6B0" marker-end="url(#mt)" d="M800 250H410"/>
+          </svg>
+          <div class="lbl fx" data-at="65.62" style="left:480px;top:156px;color:#F2B544">сұраныс (request)</div>
+          <div class="lbl fx" data-at="65.88" style="left:480px;top:264px;color:#43C6B0">жауап (reply)</div>
+          <div class="lbl fx" data-at="66.14" style="left:1190px;top:156px;color:#F2B544">сұраныс (request)</div>
+          <div class="lbl fx" data-at="66.41" style="left:1190px;top:264px;color:#43C6B0">жауап (reply)</div>
+          <div class="pk req" data-at="66.41"></div>
+          <div class="pk rep" data-at="66.41"></div>
+          <div class="win w fx from-b" data-at="60.21" style="left:100px;top:440px;width:1720px;height:400px;box-sizing:border-box">
+            <div class="bar"><div class="dots"><i></i><i></i><i></i></div>Command Prompt</div>
+            <div class="body" style="font-size:24px;line-height:40px;padding-top:16px">
+<div class="ln" style="height:40px"><span class="pr">C:\Users\student&gt;</span><span class="typ" data-at="62.16" data-dur="2.34" data-text="ping 8.8.8.8 -n 4"></span></div>
+<div class="ln fx" style="height:40px" data-at="64.7"><span>Pinging 8.8.8.8 with 32 bytes of data:</span></div>
+<div class="ln fx" style="height:40px" data-at="66.84"><span>Reply from 8.8.8.8: bytes=32 <span class="hl" data-hot="73.11:76.1">time=21ms</span> <span class="hl" data-hot="76.1:79.09">TTL=117</span></span><span class="note fx from-r" data-at="73.11">◄ time — жауап уақыты (мс)</span></div>
+<div class="ln fx" style="height:40px" data-at="67.72"><span>Reply from 8.8.8.8: bytes=32 <span class="hl" data-hot="73.11:76.1">time=20ms</span> <span class="hl" data-hot="76.1:79.09">TTL=117</span></span><span class="note fx from-r" data-at="76.1">◄ TTL — пакеттің өмір сүру уақыты</span></div>
+<div class="ln fx" style="height:40px" data-at="68.6"><span>Reply from 8.8.8.8: bytes=32 <span class="hl" data-hot="73.11:76.1">time=22ms</span> <span class="hl" data-hot="76.1:79.09">TTL=117</span></span></div>
+<div class="ln fx" style="height:40px" data-at="69.48"><span>Reply from 8.8.8.8: bytes=32 <span class="hl" data-hot="73.11:76.1">time=21ms</span> <span class="hl" data-hot="76.1:79.09">TTL=117</span></span></div>
+<div class="ln fx" style="height:40px" data-at="71.23"><span>Sent = 4, Received = 4, Lost = 0 (<span class="hl" data-hot="79.09:82.08">0% loss</span>)</span><span class="note fx from-r" data-at="79.09">◄ жоғалу жоқ — желі тұрақты</span></div>
+            </div>
+          </div>
+        </div></section>
+
+        <!-- 6. Linux 1:28-1:50 -->
+        <section class="scene" data-s="82.08" data-e="101.61"><div class="cam">
+          <div class="win l fx from-l" data-at="82.46" style="left:100px;top:190px;width:840px;height:400px;box-sizing:border-box">
+            <div class="bar"><div class="dots"><i></i><i></i><i></i></div>Terminal</div>
+            <div class="body">
+<div class="ln"><span class="pr">student@pc:~$</span><span class="typ" data-at="83.02" data-dur="1.7" data-text="ls docs"></span></div>
+<div class="ln fx" data-at="85.09"><span>report.txt  notes.txt</span></div>
+<div class="ln"><span class="pr">student@pc:~$</span><span class="typ" data-at="88.54" data-dur="2.43" data-text="cp docs/report.txt arhiv/"></span></div>
+<div class="ln"><span class="pr">student@pc:~$</span><span class="typ" data-at="94.31" data-dur="2.74" data-text="mv docs/notes.txt arhiv/"></span></div>
+<div class="ln"><span class="pr">student@pc:~$</span><span class="typ" data-at="98.33" data-dur="1.46" data-text="ls arhiv"></span></div>
+<div class="ln fx" data-at="100.24"><span>report.txt  notes.txt</span></div>
+            </div>
+          </div>
+          <div class="folder fx pop" data-at="82.83" style="left:1000px;top:190px;width:380px;height:450px"></div>
+          <div class="folder fx pop" data-at="83.12" style="left:1440px;top:190px;width:380px;height:450px"></div>
+          <div class="fname fx" data-at="83.3" style="left:1030px;top:222px">docs/</div>
+          <div class="fname fx" data-at="83.49" style="left:1470px;top:222px">arhiv/</div>
+          <div class="file fx from-t" data-at="83.77" data-hot="85.28:87.73" style="left:1030px;top:330px">report.txt</div>
+          <div class="file fx mvc from-t" data-at="84.06" data-hot="85.28:87.73" data-mv="97.23" style="left:1030px;top:430px;z-index:3">notes.txt</div>
+          <div class="ghost fx" data-at="97.23" style="left:1030px;top:430px"></div>
+          <div class="file fly" data-at="91.13" data-hot="100.24:101.61" style="left:1470px;top:330px">report.txt</div>
+          <div class="file fx" data-at="100.24" style="left:1470px;top:430px;opacity:0" data-hot="100.24:101.61"></div>
+          <div class="legend fx from-b" data-at="91.38" style="left:100px;top:700px;width:840px;box-sizing:border-box"><code>cp</code>көшіру: түпнұсқа орнында қалады</div>
+          <div class="legend fx from-b" data-at="97.6" style="left:980px;top:700px;width:840px;box-sizing:border-box"><code>mv</code>жылжыту: түпнұсқа орнында қалмайды</div>
+        </div></section>
+
+        <!-- 7. Қорытынды 1:50-2:00 -->
+        <section class="scene" data-s="101.61" data-e="113"><div class="cam">
+          <div class="tag fx from-l" data-at="101.86" style="left:120px;top:110px">Қорытынды</div>
+          <div class="tbl" style="left:120px;top:170px;width:1680px">
+            <div class="trow fx from-l" data-at="102.28"><code>ipconfig</code><span class="os">Windows</span><span>желі параметрлерін көрсетеді</span></div>
+            <div class="trow fx from-l" data-at="102.87"><code>ping</code><span class="os">Windows · Linux</span><span>байланысты тексереді</span></div>
+            <div class="trow fx from-l" data-at="106.07"><code>ls</code><span class="os">Linux</span><span>қалта құрамын көрсетеді</span></div>
+            <div class="trow fx from-l" data-at="106.95"><code>cp</code><span class="os">Linux</span><span>файлды көшіреді</span></div>
+            <div class="trow fx from-l" data-at="107.84"><code>mv</code><span class="os">Linux</span><span>файлды жылжытады не атын өзгертеді</span></div>
+          </div>
+          <div class="h2 fx pop" data-at="109.7" style="left:120px;top:730px;font-size:52px;color:#F2B544">Назар қойғандарыңызға рақмет!</div>
+        </div></section>
+
+        <div class="subs" id="subs"></div>
+      </div>
+      <button class="bigplay" id="bigplay" aria-label="Ойнату">&#9654;</button>
+    </div>
+
+    <div class="subline" id="subline" aria-live="off"></div>
+
+    <div class="ctrl" style="margin-top:14px">
+      <button class="pp" id="pp" aria-label="Ойнату / үзу">&#9654;</button>
+      <input type="range" id="seek" min="0" max="112.5" step="0.01" value="4" aria-label="Видео уақыты">
+      <span class="tc" id="tc">0:04 / 1:52</span>
+      <button type="button" class="snd" id="snd" aria-pressed="true" aria-label="Озвучканы қосу немесе өшіру"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="sndt">Озвучка</span></button>
+      <label><input type="checkbox" id="cc" checked> Қазақша субтитр</label>
+      <span class="spec">1920×1080 · 16:9 · 30 fps · 2D</span>
+      <audio id="narr" preload="auto" src="narration.mp3"></audio>
+    </div>
+    <div class="chap" id="chaps" style="margin-top:12px"></div>
+  </div>
+
+  <section class="script" id="script">
+    <h2>Скрипт</h2>
+    <p>Таймкод видеодағы уақытты көрсетеді (мин:сек). Жолды басса, видео сол сәтке өтеді. Мәтін субтитр ретінде де, озвучканың сөйлемдері ретінде де қолданылады.</p>
+    <div id="scriptList"></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var D=112.5;
+  var scenes=[
+    {s:0,e:16.48,n:"Кіріспе",v:"Терезелер бөлшектерден жиналады, тақырып пен командалар жайлап шығады."},
+    {s:16.48,e:30.32,n:"Сабақтың мақсаты",v:"Үш мақсат карточкасы кезекпен жиналады, нәтиже панелі шығады."},
+    {s:30.32,e:40.46,n:"Командалық жол",v:"Windows және Linux терезелері үстіңгі жолақ пен негізгі бөліктен жиналады."},
+    {s:40.46,e:59.23,n:"ipconfig",v:"Команда теріледі, нәтиже жолдары шығады, камера IPv4 жолына үлкейеді."},
+    {s:59.23,e:82.08,n:"ping",v:"Стрелкалар сұраныс пен жауап ағынын көрсетеді, камера time, TTL және жоғалуға үлкейеді."},
+    {s:82.08,e:101.61,n:"ls, cp, mv",v:"Файл көшіріледі, екіншісі жылжиды, түпнұсқаның жағдайы көрінеді."},
+    {s:101.61,e:112.12,n:"Қорытынды",v:"Қорытынды кестесі жолма-жол жиналады."}
+  ];
+  var cues=[
+    [0,6.9,"Сәлеметсіңдер ме, студенттер! Бүгінгі сабағымызда желі мен файлдарды басқаратын негізгі командаларды үйренеміз."],
+    [7.1,16.2,"Сабақ тақырыбы: Windows жүйесіндегі ipconfig, ping және Linux жүйесіндегі ls, cp, mv командаларын қолдану."],
+    [16.4,18.9,"Сабақтың мақсаты үш қадамнан тұрады."],
+    [19.05,23.3,"Біріншіден, ipconfig арқылы компьютердің желі параметрлерін көру."],
+    [23.5,30,"Екіншіден, ping арқылы байланысты тексеру. Үшіншіден, Linux жүйесінде файлдармен жұмыс істеу."],
+    [30.25,35,"Командалық жол — компьютермен мәтіндік пәрмендер арқылы тікелей сөйлесудің тәсілі."],
+    [35.15,40.2,"Windows жүйесінде ол Command Prompt, ал Linux жүйесінде Terminal деп аталады."],
+    [40.4,45.4,"Алдымен ipconfig командасы. Ол компьютердің желілік баптауларын көрсетеді."],
+    [45.5,52,"Нәтижеден IPv4 мекенжайын, Subnet Mask маскасын және Default Gateway шлюзін көреміз."],
+    [52.05,59,"IPv4 — желідегі компьютеріміздің мекенжайы, ал шлюз — интернетке шығатын маршрутизатордың мекенжайы."],
+    [59.15,64.9,"Енді ping командасы. Ол басқа құрылғыға пакет жіберіп, байланыстың бар-жоғын тексереді."],
+    [65,71.9,"Сұраныс компьютерден маршрутизатор арқылы серверге барады, жауап кері қайтады. Бұл — деректер ағыны."],
+    [72.05,81.8,"Нәтижеде time — жауап уақыты миллисекундпен, TTL — пакеттің өмір сүру уақыты. Жоғалту 0 пайыз болса, желі тұрақты жұмыс істеп тұр."],
+    [82,87.5,"Енді Linux. ls командасы қалтадағы файлдар мен қалталардың тізімін көрсетеді."],
+    [87.65,93.1,"cp командасы файлдың көшірмесін жасайды. Бастапқы файл өз орнында қалады."],
+    [93.3,101.4,"mv командасы файлды басқа қалтаға жылжытады не атын өзгертеді. Бұрынғы орында файл қалмайды."],
+    [101.55,105.6,"Қорытынды: ipconfig желі баптауларын, ping байланысты тексереді."],
+    [105.75,109.5,"ls, cp, mv файлдармен жұмыс істейді."],
+    [109.7,112.5,"Назар қойғандарыңызға рақмет!"]
+  ];
+
+  var $=function(s){return document.querySelector(s)};
+  var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+  var root=$('#root'), player=$('#player'), stage=$('#stage'), subs=$('#subs'), subline=$('#subline');
+  var seek=$('#seek'), tc=$('#tc'), pp=$('#pp'), bigplay=$('#bigplay'), chapEl=$('#chap');
+  var t=4, playing=false, last=0, lastCue=-2;
+
+  function fit(){ stage.style.transform='scale('+(player.clientWidth/1920)+')'; }
+  if(window.ResizeObserver){ new ResizeObserver(fit).observe(player); } else { window.addEventListener('resize',fit); }
+  fit();
+
+  var els=$$('[data-at]').filter(function(e){return !e.classList.contains('typ')}).map(function(e){return {e:e,a:+e.dataset.at}});
+  var mvs=$$('[data-mv]').map(function(e){return {e:e,a:+e.dataset.mv}});
+  var hots=$$('[data-hot]').map(function(e){var p=e.dataset.hot.split(':');return {e:e,a:+p[0],b:+p[1]}});
+  var typs=$$('.typ').map(function(e){return {e:e,a:+e.dataset.at,d:+e.dataset.dur,x:e.dataset.text}});
+  var scs=$$('.scene').map(function(e){
+    var cam=e.querySelector('.cam');
+    var keys=(cam.dataset.cam||'').split(';').filter(Boolean).map(function(k){return k.split(',').map(Number)});
+    return {e:e,s:+e.dataset.s,en:+e.dataset.e,cam:cam,keys:keys};
+  });
+
+  function fmt(x){x=Math.max(0,Math.floor(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
+  function tog(el,cls,on){ if(el.classList.contains(cls)!==on) el.classList.toggle(cls,on); }
+
+  var chapBtns=[], cueBtns=[];
+  function render(){
+    els.forEach(function(o){ tog(o.e,'on',t>=o.a); });
+    mvs.forEach(function(o){ tog(o.e,'mv',t>=o.a); });
+    hots.forEach(function(o){ tog(o.e,'hot',t>=o.a&&t<o.b); });
+    typs.forEach(function(o){
+      var p=Math.min(1,Math.max(0,(t-o.a)/o.d));
+      var s=o.x.slice(0,Math.floor(p*o.x.length));
+      if(o.e.textContent!==s) o.e.textContent=s;
+      tog(o.e,'cur',t>=o.a&&t<o.a+o.d+0.9);
+    });
+    var ci=-1;
+    scs.forEach(function(o,i){
+      var live=t>=o.s&&t<o.en; tog(o.e,'live',live); if(live) ci=i;
+      var k=[0,1,960,540];
+      o.keys.forEach(function(q){ if(t>=q[0]) k=q; });
+      var s=k[1];
+      o.cam.style.transform='translate('+(960-k[2]*s)+'px,'+(540-k[3]*s)+'px) scale('+s+')';
+    });
+    if(ci<0) ci=scenes.length-1;
+    chapEl.textContent=String(ci+1).padStart(2,'0')+' · '+scenes[ci].n;
+    chapBtns.forEach(function(b,i){ tog(b,'cur',i===ci); });
+    var cue=-1;
+    for(var i=0;i<cues.length;i++){ if(t>=cues[i][0]&&t<cues[i][1]){cue=i;break;} }
+    if(cue!==lastCue){
+      lastCue=cue;
+      if(cue>=0){ subs.textContent=cues[cue][2]; subline.textContent=cues[cue][2]; subs.classList.add('show'); }
+      else { subs.classList.remove('show'); subline.textContent=''; }
+      cueBtns.forEach(function(b,i){ tog(b,'cur',i===cue); });
+    }
+    seek.value=t;
+    tc.textContent=fmt(t)+' / '+fmt(D);
+  }
+
+  /* narration: the audio is the master clock while it plays, so subtitles and animation never drift from the voice */
+  var aud=$('#narr'), snd=$('#snd'), sndOn=true, audOk=true;
+  function audSync(x){ try{ aud.currentTime=Math.min(x,Math.max(0,(aud.duration||112.1)-0.05)); }catch(e){} }
+  function audPlay(){
+    if(!sndOn||!audOk) return;
+    audSync(t);
+    var pr=aud.play();
+    if(pr&&pr.catch) pr.catch(function(){ audOk=false; });
+  }
+  function setSnd(on){
+    sndOn=on;
+    snd.setAttribute('aria-pressed',on?'true':'false');
+    $('#sndt').textContent=on?'Озвучка':'Дыбыссыз';
+    if(!on){ aud.pause(); }
+    else if(playing){ audOk=true; audPlay(); }
+  }
+  snd.addEventListener('click',function(e){ e.stopPropagation(); setSnd(!sndOn); });
+  aud.addEventListener('error',function(){ audOk=false; });
+
+  function setPlaying(p){
+    playing=p;
+    root.classList.toggle('playing',p);
+    document.body.classList.toggle('paused',!p);
+    pp.innerHTML=p?'&#10074;&#10074;':'&#9654;';
+    pp.setAttribute('aria-label',p?'Үзу':'Ойнату');
+    if(p){ last=performance.now(); audPlay(); requestAnimationFrame(tick); }
+    else { aud.pause(); }
+  }
+  function tick(now){
+    if(!playing) return;
+    var dt=(now-last)/1000; last=now;
+    if(sndOn&&audOk&&!aud.paused&&!aud.ended&&aud.readyState>=2){ t=aud.currentTime; } else { t+=dt; }
+    if(t>=D){ t=D-0.01; render(); setPlaying(false); return; }
+    render();
+    requestAnimationFrame(tick);
+  }
+  function go(x){
+    t=Math.min(D-0.01,Math.max(0,x)); render();
+    if(playing){ if(sndOn&&audOk){ audSync(t); if(aud.paused) audPlay(); } } else { audSync(t); }
+  }
+  function toggle(){
+    if(!playing && t>=D-0.05) t=0;
+    setPlaying(!playing);
+  }
+
+  pp.addEventListener('click',toggle);
+  bigplay.addEventListener('click',toggle);
+  stage.addEventListener('click',toggle);
+  seek.addEventListener('input',function(){ go(+seek.value); });
+  $('#cc').addEventListener('change',function(e){ root.classList.toggle('hide-cc',!e.target.checked); });
+
+  var chaps=$('#chaps');
+  scenes.forEach(function(sc,i){
+    var b=document.createElement('button');
+    b.type='button'; b.textContent=(i+1)+'. '+sc.n;
+    b.addEventListener('click',function(){ go(sc.s+0.2); window.scrollTo({top:0,behavior:'smooth'}); });
+    chaps.appendChild(b); chapBtns.push(b);
+  });
+
+  var list=$('#scriptList');
+  scenes.forEach(function(sc,i){
+    var wrap=document.createElement('div'); wrap.className='sc';
+    var h=document.createElement('div');
+    h.innerHTML='<h3><small>'+fmt(sc.s)+'–'+fmt(Math.min(sc.e,D))+'</small>'+(i+1)+'. '+sc.n+'</h3><p class="vis">'+sc.v+'</p>';
+    var col=document.createElement('div');
+    cues.forEach(function(c,ci){
+      if(c[0]>=sc.s&&c[0]<sc.e){
+        var b=document.createElement('button'); b.type='button'; b.className='cuerow';
+        b.innerHTML='<span>'+fmt(c[0])+'–'+fmt(c[1])+'</span><div></div>';
+        b.lastChild.textContent=c[2];
+        b.addEventListener('click',function(){ go(c[0]+0.05); window.scrollTo({top:0,behavior:'smooth'}); });
+        col.appendChild(b); cueBtns[ci]=b;
+      }
+    });
+    wrap.appendChild(h); wrap.appendChild(col); list.appendChild(wrap);
+  });
+
+  document.body.classList.add('paused');
+  render();
+})();
+</script>
+
+</body></html>
